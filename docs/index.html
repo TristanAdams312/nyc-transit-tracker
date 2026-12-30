@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NYC transit tracker</title>
+<meta name="claude:search" content="A phone-first map of New York City subway trains, buses and commuter rail moving in real time along their routes. Tap a train or bus to see where it is headed, its next stops and minutes to each, or tap a station for arrivals. Clean pale street map with subway-colored bullets and black station-sign panels.">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="Map of trains and buses"></div>
+<div id="top">
+  <div id="modes" role="group" aria-label="Show or hide">
+    <button id="m-subway" aria-pressed="true" data-m="subway">Subway</button>
+    <button id="m-bus" aria-pressed="true" data-m="bus">Buses</button>
+    <button id="m-rail" aria-pressed="true" data-m="rail">Rail</button>
+    <button id="m-lines" aria-expanded="false">Lines</button>
+  </div>
+  <p id="note" role="status"></p>
+</div>
+<button id="locate" aria-label="Show where I am"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M21 3 3 10.5l7.4 3.1L13.5 21z" fill="currentColor"/></svg></button>
+<section id="sheet" aria-live="off">
+  <button id="grip" aria-label="Expand or shrink the panel"><i></i></button>
+  <header id="sign"></header>
+  <div id="body"></div>
+</section>
+<p id="load">Loading the map…</p>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="config.js"></script>
+<script src="source.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
