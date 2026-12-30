@@ -73,7 +73,7 @@ window.Source={live:true,auto:true,loading:true,noBus:!BUS,note:'',start:[-73.98
   async init(d,s){D=d;say=x=>{this.note=x;s(x)};poll().then(near);setInterval(()=>{if(!document.hidden)poll()},EVERY*1000);setInterval(()=>{if(!document.hidden)near()},45000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();near()}})},
   vehicles(){const all=Object.values(groups).flatMap(g=>g.v);if(!later.length)return all;const by=new Map((groups.bus?.v||[]).map(v=>[v.bus,v]));
-    return all.concat(later.filter(x=>by.has(x.bus)).map(x=>({...by.get(x.bus),id:'b'+x.bus+'later',later:true,hid:true,dest:x.dest,calls:x.calls,partial:true})))},
+    return all.concat(later.filter(x=>by.has(x.bus)).map(x=>({...by.get(x.bus),id:'b'+x.bus+'later',later:true,hid:true,first:by.get(x.bus).dest,dest:x.dest,calls:x.calls,partial:true})))},
   glide(v,t){const i=Math.max(0,v.calls.findIndex(c=>c.dep>t));return{ll:at(v.gps,t),b:v.gps.b,i,f:0,next:v.calls[i],stopped:false}},
   async detail(v,done){if(v.mode!='bus'||v.later)return;try{const r=await fetch(BUS+'/bus?id='+encodeURIComponent(v.bus));if(!r.ok)throw 0;const j=await r.json();
       busInfo.set(v.bus,{dest:Names.nice(j.dest||''),partial:false,t:now(),status:j.calls.length?'':'The MTA has no stop times for this bus right now.',calls:j.calls.map(c=>({id:c.stop,name:Names.nice(c.name),ll:c.ll,arr:c.arr,dep:c.arr}))})}

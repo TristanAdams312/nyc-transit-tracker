@@ -120,7 +120,7 @@ function draw(){
   if(!map?.getSource('fleet'))return;const t=now(),dt=Math.min(1,t-drawn);drawn=t;fleet=Source.vehicles(t);
   const b=map.getBounds(),mx=.01,W=b.getWest()-mx,E=b.getEast()+mx,S=b.getSouth()-mx,N=b.getNorth()+mx,f=[];
   if(sel){let s=fleet.find(v=>v.id==sel.id);if(!s&&sel.later)s=fleet.find(v=>v.bus==sel.bus);if(s)sel=s;else{sel=null;follow=false;panel()}}
-  for(const v of fleet){if(!shown(v)||v.hid&&v.id!=sel?.id)continue;const p=flow(v,t);if(!p||!p.ll)continue;const is=sel&&v.id==sel.id;
+  for(const v of fleet){if(!shown(v)||v.hid&&v.id!=sel?.id||sel?.later&&v.bus==sel.bus&&!v.later)continue;const p=flow(v,t);if(!p||!p.ll)continue;const is=sel&&v.id==sel.id;
     if(is){sel.p=p;if(follow===true)track(p.ll,dt)}
     else if(p.ll[0]<W||p.ll[0]>E||p.ll[1]<S||p.ll[1]>N)continue;
     f.push(F({type:'Point',coordinates:p.ll},{id:v.id,m:v.mode,c:v.color,b:p.b||0,off:edge(v,p.b||0),go:p.b!=null,sel:!!is,icon:[v.mode,v.label,v.color,v.text].join('|')}))}
@@ -152,7 +152,7 @@ function boards(test,t){ // next arrivals grouped by line and direction
 function panel(){
   const t=now(),b=$('body'),y=b.scrollTop,out=[];$('m-lines').setAttribute('aria-expanded',view=='lines');$('m-lines').textContent=only?only.label:'Lines';$('m-lines').classList.toggle('one',!!only);
   if(sel){const up=upcoming(sel,t),n=up[0],p=sel.p||place(sel,t);
-    sign(badge(sel),toward(sel),n?(p.stopped&&n.arr<=t?'At '+n.name:'Next stop '+n.name+(n.arr-t<60?', arriving now':', '+mins(n.arr-t))):sel.status||'',true);
+    sign(badge(sel),toward(sel),n?(sel.later?'Finishing its trip'+(sel.first?' to '+sel.first:'')+' first':p.stopped&&n.arr<=t?'At '+n.name:'Next stop '+n.name+(n.arr-t<60?', arriving now':', '+mins(n.arr-t))):sel.status||'',true);
     const u=el('ul','stops');u.style.setProperty('--c',sel.color);for(const c of up){const l=el('li');l.append(el('span','',c.name),el('time','',c.arr<=t?'here':mins(c.arr-t)));u.append(l)}
     out.push(up.length?u:el('p','empty',sel.status||'No stop times for this one yet.'))}
   else if(view=='lines'){sign(null,'Show one line',only?'Showing only '+only.label:'Tap a line to hide the rest',true);if(only){const p=el('p','empty'),q=el('button','plain','Show everything');q.onclick=()=>{only=null;panel();draw()};p.append(q);out.push(p)}
