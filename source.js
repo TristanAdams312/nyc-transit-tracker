@@ -30,7 +30,7 @@ function subway(f){const T=now(),veh=new Map(f.items.filter(x=>x.veh?.trip).map(
   return out}
 
 // ---- commuter rail and buses report GPS
-function gps(id,ll,next){const o=last.get(id),t=now();let b=o?.b??null;if(o&&Geo.dist(o.ll,ll)>15)b=Geo.bearing(o.ll,ll);else if(b==null&&next)b=Geo.bearing(ll,next);
+function gps(id,ll,next,face){const o=last.get(id),t=now();let b=face??o?.b??null;if(o&&Geo.dist(o.ll,ll)>15)b=Geo.bearing(o.ll,ll);else if(b==null&&next)b=Geo.bearing(ll,next);
   const n={ll,b,from:o?at(o,t):ll,t};last.set(id,n);return n}
 const at=(g,t)=>{const k=Math.min(1,Math.max(0,(t-g.t)/EVERY));return[g.from[0]+(g.ll[0]-g.from[0])*k,g.from[1]+(g.ll[1]-g.from[1])*k]};
 function rail(sys){return f=>{const T=now(),S=D[sys],pos=new Map(),out=[];
@@ -43,7 +43,7 @@ function rail(sys){return f=>{const T=now(),S=D[sys],pos=new Map(),out=[];
   return out}}
 const busLabel=r=>r.replace(/\+$/,'-SBS');
 function buses(f){const T=now(),out=[];for(const{veh:v}of f.items){if(!v?.pos||!v.trip?.route||T-(v.time||T)>600)continue;const id='b'+v.bus,ll=[one(v.pos,2),one(v.pos,1)],i=busInfo.get(v.bus);
-  const L=busLabel(v.trip.route);out.push({id,bus:v.bus,mode:'bus',route:v.trip.route,label:L,color:/SBS/.test(L)?'#0b6fb8':'#2a7f9e',text:'#ffffff',dest:i?.dest||'',calls:i?.calls||[],partial:i?.partial??true,gps:gps(id,ll),status:i?.status||'Getting its stops…'})}return out}
+  const L=busLabel(v.trip.route);out.push({id,bus:v.bus,mode:'bus',route:v.trip.route,label:L,color:/SBS/.test(L)?'#0b6fb8':'#2a7f9e',text:'#ffffff',dest:i?.dest||'',calls:i?.calls||[],partial:i?.partial??true,gps:gps(id,ll,null,one(v.pos,3)==null?null:(450-one(v.pos,3))%360),status:i?.status||'Getting its stops…'})}return out} // the feed counts bearings from east, anticlockwise
 
 // ---- polling
 async function load(key,url,read){try{const r=await fetch(url);if(!r.ok)throw Error(r.status);const f=feed(await r.arrayBuffer());groups[key]={v:read(f),t:now()};bad.delete(key)}catch(e){console.warn(key,e.message);bad.add(key);if(groups[key]&&now()-groups[key].t>180)delete groups[key]}}
@@ -51,17 +51,21 @@ async function poll(){
   await Promise.all([...SUBWAY.map(u=>load(u,MTA+u,subway)),load('lirr',MTA+'lirr%2Fgtfs-lirr',rail('lirr')),load('mnr',MTA+'mnr%2Fgtfs-mnr',rail('mnr')),BUS&&load('bus',BUS+'/positions',buses)]);
   const n=SUBWAY.length+2+(BUS?1:0);say(bad.size==n?'No connection to the MTA right now':bad.has('bus')?'Bus positions are not loading right now':bad.size?'Some lines are not loading right now':'');
   if(last.size>9000)for(const[k,g]of last)if(now()-g.t>600)last.delete(k)}
-async function near(){if(!BUS||!lastMe)return;try{const r=await fetch(`${BUS}/near?lat=${lastMe[1].toFixed(4)}&lon=${lastMe[0].toFixed(4)}`);if(!r.ok)return;const g=new Map();for(const a of await r.json())(g.get(a.bus)||g.set(a.bus,[]).get(a.bus)).push(a);
-  for(const[bus,l]of g){if(busInfo.get(bus)?.partial===false)continue;busInfo.set(bus,{dest:Names.nice(l[0].dest),partial:true,calls:l.map(a=>({id:a.stop,name:Names.nice(a.name),ll:a.ll,arr:a.arr,dep:a.arr})).sort((a,b)=>a.arr-b.arr)})}
+let later=[]; // a bus's next trip, back the other way
+const calls=l=>l.map(a=>({id:a.stop,name:Names.nice(a.name),ll:a.ll,arr:a.arr,dep:a.arr}));
+async function near(){if(!BUS||!lastMe)return;try{const r=await fetch(`${BUS}/near?lat=${lastMe[1].toFixed(4)}&lon=${lastMe[0].toFixed(4)}`);if(!r.ok)return;const g=new Map();for(const a of await r.json())if(a.arr<now()+7200)(g.get(a.bus)||g.set(a.bus,[]).get(a.bus)).push(a);
+  later=[];for(const[bus,all]of g){all.sort((a,b)=>a.arr-b.arr);const l=all.filter(a=>a.dest==all[0].dest),L2=all.filter(a=>a.dest!=all[0].dest);if(L2.length)later.push({bus,dest:Names.nice(L2[0].dest),calls:calls(L2)});
+    if(busInfo.get(bus)?.partial===false)continue;busInfo.set(bus,{dest:Names.nice(l[0].dest),partial:true,calls:calls(l)})}
   apply()}catch{}}
 const apply=()=>{for(const v of groups.bus?.v||[]){const i=busInfo.get(v.bus);if(i)Object.assign(v,{dest:i.dest,calls:i.calls,partial:i.partial,status:i.status})}};
 window.Source={live:true,auto:true,noBus:!BUS,note:'',start:[-73.985,40.753],bounds:[[-74.6,40.35],[-71.8,41.95]],
   tiles:{url:'https://tiles.openfreemap.org/planet'},glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   async init(d,s){D=d;say=x=>{this.note=x;s(x)};await poll();setInterval(()=>{if(!document.hidden)poll()},EVERY*1000);setInterval(()=>{if(!document.hidden)near()},45000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();near()}})},
-  vehicles(){return Object.values(groups).flatMap(g=>g.v)},
+  vehicles(){const all=Object.values(groups).flatMap(g=>g.v);if(!later.length)return all;const by=new Map((groups.bus?.v||[]).map(v=>[v.bus,v]));
+    return all.concat(later.filter(x=>by.has(x.bus)).map(x=>({...by.get(x.bus),id:'b'+x.bus+'later',later:true,hid:true,dest:x.dest,calls:x.calls,partial:true})))},
   glide(v,t){const i=Math.max(0,v.calls.findIndex(c=>c.dep>t));return{ll:at(v.gps,t),b:v.gps.b,i,f:0,next:v.calls[i],stopped:false}},
-  async detail(v,done){if(v.mode!='bus')return;try{const r=await fetch(BUS+'/bus?id='+encodeURIComponent(v.bus));if(!r.ok)throw 0;const j=await r.json();
+  async detail(v,done){if(v.mode!='bus'||v.later)return;try{const r=await fetch(BUS+'/bus?id='+encodeURIComponent(v.bus));if(!r.ok)throw 0;const j=await r.json();
       busInfo.set(v.bus,{dest:Names.nice(j.dest||''),partial:false,status:j.calls.length?'':'The MTA has no stop times for this bus right now.',calls:j.calls.map(c=>({id:c.stop,name:Names.nice(c.name),ll:c.ll,arr:c.arr,dep:c.arr}))})}
     catch{busInfo.set(v.bus,{dest:v.dest,partial:true,calls:v.calls,status:'Stop times did not load. Tap the bus again.'})}apply();done()},
   locate(ok,no){if(lastMe)ok(lastMe);if(watch!=null)return;if(!navigator.geolocation)return no('This browser cannot share your location');
